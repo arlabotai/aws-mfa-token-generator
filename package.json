@@ -6,12 +6,17 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "on": "node index.js --on",
+    "off": "node index.js --off",
+    "status": "node index.js --status",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-sso": "^3.300.0",
+    "@aws-sdk/client-sso-oidc": "^3.300.0",
     "aws-sdk": "2.1034.0",
     "dotenv": "10.0.0"
   }
