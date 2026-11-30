@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import readline from "readline";
 import dotenv from "dotenv";
+import { checkCredentials, isBlocked, printCredentialReport, redBackground } from "./credential-age.js";
 
 dotenv.config();
 
@@ -100,6 +101,22 @@ async function createSession() {
         process.exit(1);
     }
 
+    // IAM can only be read with MFA, so the credential age is checked with the new session before saving it.
+    const report = await checkCredentials({
+        credentials: new AWS.Credentials(data.Credentials.AccessKeyId, data.Credentials.SecretAccessKey, data.Credentials.SessionToken),
+        region: process.env.AWS_REGION,
+        currentKeyId: process.env.AWS_ACCESS_KEY_ID
+    });
+
+    if (isBlocked(report)) {
+        // Undo the login: the new session is not saved and any previous one is removed.
+        removeSession();
+        printCredentialReport(report);
+        console.error("");
+        console.error(redBackground(" ⛔ Login blocked until you fix it. The MFA session was not saved. "));
+        process.exit(1);
+    }
+
     // override [default] with temporary MFA credentials
     updateAwsCredentials({
         aws_access_key_id: data.Credentials.AccessKeyId,
@@ -110,11 +127,20 @@ async function createSession() {
 
     console.log(`✅ MFA credentials saved in [default] of ~/.aws/credentials (valid until ${formatLocal(new Date(data.Credentials.Expiration))})`);
     console.log("   Run get-token again to end the session.");
+    printCredentialReport(report);
 }
 
-function printStatus(session, active) {
-    if (active) console.log(`🟢 MFA session active until ${formatLocal(session.expiresAt)}`);
-    else if (session.hasToken && session.expiresAt) console.log(`⚪ MFA session expired at ${formatLocal(session.expiresAt)}`);
+async function printStatus(session, active) {
+    if (active) {
+        console.log(`🟢 MFA session active until ${formatLocal(session.expiresAt)}`);
+        printCredentialReport(await checkCredentials({
+            credentials: new AWS.SharedIniFileCredentials({ profile: PROFILE }),
+            region: process.env.AWS_REGION,
+            currentKeyId: process.env.AWS_ACCESS_KEY_ID
+        }));
+        return;
+    }
+    if (session.hasToken && session.expiresAt) console.log(`⚪ MFA session expired at ${formatLocal(session.expiresAt)}`);
     else if (session.hasToken) console.log("🟡 There is a session token in [default], but its expiration is unknown (created by an older get-token).");
     else console.log("⚪ No MFA session in [default].");
 }

@@ -57,6 +57,31 @@ The expiration is saved as a comment in `~/.aws/credentials` (`# get-token expir
 
 > Ending the session only removes the credentials from this machine. AWS cannot revoke a session token before it expires, so a copy of it keeps working until then. After ending it, restart the running projects (api, bots, Compass, terminals) so they drop the cached credentials.
 
+## Credential age check (HIPAA rules)
+
+Every time get-token creates a session (`npm run start` / `npm run on`) and in `npm run status` with an active session, it checks how long your IAM credentials have left according to the AWS Config rules of the HIPAA conformance pack (90 days). Only the ones with a problem are shown; when everything is fine it prints nothing:
+
+| Line | Rule | The 90 days count from |
+|---|---|---|
+| Access key, rotation | `access-keys-rotated-conformance-pack` | When the key was created. Applies to every **active** key |
+| Access key, last use | `iam-user-unused-credentials-check-conformance-pack` | Its last use (or its creation if never used). Shown for your **other** active keys; the one in get-token is used every login |
+| Console password, last sign-in | `iam-user-unused-credentials-check-conformance-pack` | Your last console sign-in (or when the password was created) |
+
+| State | When | What happens |
+|---|---|---|
+| ✅ | More than 5 days left | Not shown |
+| ⚠️ | 5 days or less left | Warning with what to do |
+| 🔺 (red) | 90 days reached (no grace period) | **Login blocked**: the MFA session is not saved, any previous one is removed from `[default]` and get-token exits with an error |
+
+How to fix each one:
+- **Rotate a key:** AWS console → IAM → Users → your user → Security credentials → Create access key. Put it in `.env` (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`), then Deactivate and Delete the old one.
+- **Unused active key:** Deactivate and Delete it.
+- **Unused password:** sign in to the AWS console with your user and MFA.
+
+The check runs after the MFA code, because IAM can only be read with an MFA session. If IAM cannot be read (missing permission, network), the session is saved anyway and a `⚠️ Could not check ...` line says what was skipped. It is a reminder on your machine, not an AWS control: AWS Config still reports the rule.
+
+Tests: `npm test`.
+
 ## Automatic MFA (TOTP)
 
 Instead of typing the code from your authenticator app every time, the script can generate it from the secret key of a virtual MFA device.

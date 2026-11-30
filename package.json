@@ -9,7 +9,7 @@
     "on": "node index.js --on",
     "off": "node index.js --off",
     "status": "node index.js --status",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node credential-age.test.js"
   },
   "keywords": [],
   "author": "",
