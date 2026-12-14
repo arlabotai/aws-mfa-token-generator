@@ -80,17 +80,6 @@ export function buildItems({ keys, password, currentKeyId, accountId }, now = ne
     return items;
 }
 
-async function listAllUsers(iam) {
-    const users = [];
-    let marker;
-    do {
-        const page = await iam.listUsers(marker ? { Marker: marker } : {}).promise();
-        users.push(...page.Users);
-        marker = page.IsTruncated ? page.Marker : undefined;
-    } while (marker);
-    return users;
-}
-
 /**
  * Reads the caller's own credentials from IAM. Needs an MFA session: without MFA the SCP and DenyWithoutMFA deny IAM.
  * Never throws: whatever could not be read goes to `errors` (fail-open).
@@ -104,7 +93,8 @@ export async function checkCredentials({ credentials, region, currentKeyId, now 
     try {
         const identity = await sts.getCallerIdentity().promise();
         accountId = identity.Account;
-        const match = identity.Arn.match(/:user\/(?:.*\/)?([^/]+)$/);
+        // IAM user, or the working role session get-token creates (assumed-role/dev-<x>/<IAM user name>).
+        const match = identity.Arn.match(/:user\/(?:.*\/)?([^/]+)$/) || identity.Arn.match(/:assumed-role\/dev-[^/]+\/([^/]+)$/);
         if (!match) return { userName: identity.Arn, items: [], errors: [`${identity.Arn} is not an IAM user`] };
         userName = match[1];
     } catch (err) {
@@ -134,11 +124,11 @@ export async function checkCredentials({ credentials, region, currentKeyId, now 
         const profile = (await iam.getLoginProfile({ UserName: userName }).promise()).LoginProfile;
         password = { createDate: profile.CreateDate, lastUsed: null };
         try {
-            const me = (await listAllUsers(iam)).find(u => u.UserName === userName);
+            const me = (await iam.getUser({ UserName: userName }).promise()).User;
             if (me && me.PasswordLastUsed) password.lastUsed = me.PasswordLastUsed;
         } catch (err) {
             password = null;
-            errors.push(`last console sign-in (iam:ListUsers): ${errorText(err)}`);
+            errors.push(`last console sign-in (iam:GetUser): ${errorText(err)}`);
         }
     } catch (err) {
         if (err.code !== "NoSuchEntity") errors.push(`console password (iam:GetLoginProfile): ${errorText(err)}`);

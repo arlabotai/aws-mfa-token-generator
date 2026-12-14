@@ -9,6 +9,8 @@ import { checkCredentials, isBlocked, printCredentialReport, redBackground } fro
 dotenv.config();
 
 const PROFILE = "default";
+// Written by an earlier get-token build; only removed now.
+const LEGACY_USER_PROFILE = "get-token-user";
 const AWS_CREDS_PATH = path.join(os.homedir(), ".aws", "credentials");
 // Written as a comment inside the profile: the AWS CLI and SDKs ignore it, get-token reads it to know if the session is still valid.
 const EXPIRES_MARK = "# get-token expires:";
@@ -66,6 +68,7 @@ function formatLocal(date) {
 
 function cancelSession(session) {
     removeSession();
+    removeSession(LEGACY_USER_PROFILE);
     console.log("🛑 MFA session removed from [default] of ~/.aws/credentials.");
     if (session.expiresAt) console.log(`   It was valid until ${formatLocal(session.expiresAt)}`);
     console.log("   Restart the running projects (api, bots, Compass, terminals) so they drop the cached credentials.");
@@ -88,22 +91,32 @@ async function createSession() {
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
     });
 
-    let data;
-    try {
-        data = await sts.getSessionToken({ SerialNumber: serial, TokenCode: tokenCode }).promise();
-    } catch (err) {
-        console.error("❌ Error getting MFA session token:", err);
-        process.exit(1);
+    // The working role dev-<person>, assumed straight with the access key + MFA code (12 h). Mongo (MONGODB-AWS) only
+    // accepts the role, so the access key alone no longer reaches it. Assuming it from a GetSessionToken session would
+    // count as role chaining (1 h max). While the role does not exist yet, fall back to the MFA user session.
+    let creds, roleName = null;
+    const role = await assumeWorkingRole(sts, serial, tokenCode);
+    if (role) {
+        creds = role.Credentials;
+        roleName = role.AssumedRoleUser.Arn.split("/")[1];
+    } else {
+        try {
+            creds = (await sts.getSessionToken({ SerialNumber: serial, TokenCode: tokenCode }).promise()).Credentials;
+        } catch (err) {
+            console.error("❌ Error getting MFA session token:", err.code || err.message);
+            console.error("   If the code was already used, wait for the next one and run get-token again.");
+            process.exit(1);
+        }
     }
 
-    if (!data.Credentials) {
+    if (!creds) {
         console.error("❌ Could not obtain MFA credentials");
         process.exit(1);
     }
 
     // IAM can only be read with MFA, so the credential age is checked with the new session before saving it.
     const report = await checkCredentials({
-        credentials: new AWS.Credentials(data.Credentials.AccessKeyId, data.Credentials.SecretAccessKey, data.Credentials.SessionToken),
+        credentials: new AWS.Credentials(creds.AccessKeyId, creds.SecretAccessKey, creds.SessionToken),
         region: process.env.AWS_REGION,
         currentKeyId: process.env.AWS_ACCESS_KEY_ID
     });
@@ -117,17 +130,44 @@ async function createSession() {
         process.exit(1);
     }
 
-    // override [default] with temporary MFA credentials
+    removeSession(LEGACY_USER_PROFILE);
     updateAwsCredentials({
-        aws_access_key_id: data.Credentials.AccessKeyId,
-        aws_secret_access_key: data.Credentials.SecretAccessKey,
-        aws_session_token: data.Credentials.SessionToken,
-        expiration: new Date(data.Credentials.Expiration)
+        aws_access_key_id: creds.AccessKeyId,
+        aws_secret_access_key: creds.SecretAccessKey,
+        aws_session_token: creds.SessionToken,
+        expiration: new Date(creds.Expiration)
     });
 
-    console.log(`✅ MFA credentials saved in [default] of ~/.aws/credentials (valid until ${formatLocal(new Date(data.Credentials.Expiration))})`);
+    const until = formatLocal(new Date(creds.Expiration));
+    console.log(roleName
+        ? `✅ Role ${roleName} saved in [default] of ~/.aws/credentials (valid until ${until})`
+        : `✅ MFA credentials saved in [default] of ~/.aws/credentials (valid until ${until})`);
     console.log("   Run get-token again to end the session.");
     printCredentialReport(report);
+}
+
+/**
+ * Assumes dev-<local part of the IAM user name> with the access key and the MFA code. Returns null (and warns) if the
+ * role does not exist or cannot be assumed. AWS_ROLE_ARN in .env overrides the role.
+ */
+async function assumeWorkingRole(sts, serial, tokenCode) {
+    try {
+        const identity = await sts.getCallerIdentity().promise();
+        const userName = identity.Arn.split(":user/")[1] || "";
+        const roleArn = process.env.AWS_ROLE_ARN || `arn:aws:iam::${identity.Account}:role/dev-${userName.split("@")[0]}`;
+        return await sts.assumeRole({
+            RoleArn: roleArn,
+            // The IAM user name: the credential-age check reads it back from the session ARN.
+            RoleSessionName: userName.replace(/[^\w+=,.@-]/g, "-").slice(0, 64),
+            DurationSeconds: 12 * 3600,
+            SerialNumber: serial,
+            TokenCode: tokenCode
+        }).promise();
+    } catch (err) {
+        console.warn(`⚠️  Working role not assumed (${err.code}: ${err.message})`);
+        console.warn("   [default] gets your user session. Mongo of dev/staging will stop working once Atlas moves to the roles. Tell Leandro.");
+        return null;
+    }
 }
 
 async function printStatus(session, active) {
