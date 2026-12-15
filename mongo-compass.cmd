@@ -10,6 +10,14 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+rem Compass reads ~/.aws/credentials once and keeps it until it closes: an already open Compass keeps the old (or no) session.
+tasklist /FI "IMAGENAME eq MongoDBCompass.exe" | find /I "MongoDBCompass.exe" >nul
+if not errorlevel 1 (
+  echo.
+  echo MongoDB Compass is already open and keeps the previous credentials. Close it completely and press a key.
+  pause
+  taskkill /IM MongoDBCompass.exe >nul 2>&1
+)
 set "COMPASS=%LOCALAPPDATA%\MongoDBCompass\MongoDBCompass.exe"
 if not exist "%COMPASS%" (
   echo MongoDB Compass not found in %COMPASS%. Install it from https://www.mongodb.com/try/download/compass

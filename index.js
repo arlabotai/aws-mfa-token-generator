@@ -53,6 +53,8 @@ ${newValues.aws_session_token ? `aws_session_token = ${newValues.aws_session_tok
 ${newValues.expiration ? `${EXPIRES_MARK} ${newValues.expiration.toISOString()}` : ""}
 `;
 
+    // Someone without the AWS CLI has no ~/.aws folder yet.
+    fs.mkdirSync(path.dirname(AWS_CREDS_PATH), { recursive: true });
     fs.writeFileSync(AWS_CREDS_PATH, cleanedCreds + section, { encoding: "utf8" });
 }
 

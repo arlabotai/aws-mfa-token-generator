@@ -24,6 +24,8 @@ Doble clic en `mongo-compass.cmd`: pide el código del MFA y abre Compass. La se
 
 ## Si falla
 
+- **`Could not load credentials from any providers`:** Compass lee `~/.aws/credentials` una sola vez y lo guarda hasta que se cierra. Si estaba abierto antes de `get-token` (o desde el día anterior), sigue con la sesión vieja o sin ninguna. Cerralo del todo (también desde el Administrador de tareas si quedó `MongoDBCompass.exe`) y abrilo de nuevo, o usá `mongo-compass.cmd`.
+
 | Error | Qué hacer |
 |---|---|
 | `Authentication failed` | La sesión venció o Compass quedó con la anterior: cerrar Compass y volver a abrirlo con `mongo-compass.cmd` |
