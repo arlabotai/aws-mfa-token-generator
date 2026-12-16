@@ -7,18 +7,18 @@ Para quien entra a Mongo con un editor y no corre los proyectos. Se usa la misma
 1. Instalar Node 16 y, en esta carpeta, `npm install`.
 2. Crear el `.env` de este repo con tu access key y tu MFA (ver `README.md`).
 3. Instalar [MongoDB Compass](https://www.mongodb.com/try/download/compass). Robo 3T no sirve: no soporta autenticación AWS.
-4. En Compass, crear una conexión por cada línea de las tablas de abajo que necesites (New connection → pegar la URI → Save as favorite). En **Authentication** tiene que figurar **AWS IAM** con los campos de access key vacíos.
+4. **Rápido:** en Compass, menú *Connections → Import Saved Connections*, elegir [`compass-connections.json`](compass-connections.json) e importar. Crea las 18 conexiones de abajo como favoritas; el nombre de cada una lleva las bases que tiene adentro. En prod, el nombre de cada cluster lleva sus tenants: escribís el tenant (por ejemplo `aoc2`) en el buscador de la barra lateral y aparece su cluster (`prod-7 · …`); al conectarte, el mismo buscador filtra las bases. Cada conexión tiene un `id` fijo, así que importar una versión nueva del archivo la actualiza en vez de duplicarla. Si antes las creaste a mano o con otro archivo, borrá esas.
+   **A mano:** crear una conexión por cada línea de las tablas de abajo que necesites (New connection → pegar la URI → Save as favorite). En **Authentication** tiene que figurar **AWS IAM** con los campos de access key vacíos.
 
-### Dev y staging
+### Dev, staging y shared
 
-| Conexión | URI |
-|---|---|
-| dev | `mongodb+srv://client-dev.xmzbf.mongodb.net/dev?authSource=%24external&authMechanism=MONGODB-AWS` |
-| backoffice dev | `mongodb+srv://shared.agbfs3.mongodb.net/backoffice-dev?authSource=%24external&authMechanism=MONGODB-AWS` |
-| staging (todos los tenants) | `mongodb+srv://client-staging.zcbu5.mongodb.net/staging?authSource=%24external&authMechanism=MONGODB-AWS` |
-| backoffice staging | `mongodb+srv://shared.agbfs3.mongodb.net/backoffice-staging?authSource=%24external&authMechanism=MONGODB-AWS` |
+| Conexión | Bases adentro | URI |
+|---|---|---|
+| dev | dev | `mongodb+srv://client-dev.xmzbf.mongodb.net/dev?authSource=%24external&authMechanism=MONGODB-AWS` |
+| staging | aoc, demo, pineapplelab, staging, testing | `mongodb+srv://client-staging.zcbu5.mongodb.net/staging?authSource=%24external&authMechanism=MONGODB-AWS` |
+| shared | backoffice-dev, backoffice-staging, backoffice-production, config-dev, config-staging, config-production | `mongodb+srv://shared.agbfs3.mongodb.net/?authSource=%24external&authMechanism=MONGODB-AWS` |
 
-En staging, una sola conexión alcanza: desde Compass se ven las bases de todos los tenants (`staging`, `demo`, `aoc`, `testing`, …).
+En `shared` solo ves las bases a las que tenés acceso: hoy los `backoffice-*`. Los `config-*` no están dados a las personas.
 
 ### Producción
 
@@ -26,7 +26,7 @@ Datos reales de pacientes (PHI). Entrás con lectura y escritura, y cada cosa qu
 
 Una conexión por cluster. En los multitenant, desde Compass se ven las bases de todos sus tenants (cada base se llama como el tenant). Para buscar en qué cluster está un tenant, usá la columna **Tenants** (Ctrl+F).
 
-| Cluster | Tenants | URI |
+| Cluster | Tenants (bases) | URI |
 |---|---|---|
 | production-1 | anchormi, athome, caregiverpro, codpa, excellent, heritagenj, link, lybl, nohr, nyhc, seniorhelperspa1, seniorhelperspa2, stayathome, ultracare, vital | `mongodb+srv://mt-production-1.6w7kqq.mongodb.net/?authSource=%24external&authMechanism=MONGODB-AWS` |
 | production-2 | abj, bhrags, bryanskilled, chericare, citadel, constantcare, h2h, harbor, haven, individual, ladorch, pearl, primeassisted, sundance, tol | `mongodb+srv://mt-production-2.1zp4kg.mongodb.net/?authSource=%24external&authMechanism=MONGODB-AWS` |
@@ -43,9 +43,8 @@ Una conexión por cluster. En los multitenant, desde Compass se ven las bases de
 | client-marks | marks | `mongodb+srv://client-marks.tmspm.mongodb.net/marks?authSource=%24external&authMechanism=MONGODB-AWS` |
 | client-quality | quality | `mongodb+srv://client-quality.aotkb.mongodb.net/quality?authSource=%24external&authMechanism=MONGODB-AWS` |
 | client-ultimatecare | ultimatecare | `mongodb+srv://client-ultimatecare.iwf2t.mongodb.net/ultimatecare?authSource=%24external&authMechanism=MONGODB-AWS` |
-| backoffice production | — | `mongodb+srv://shared.agbfs3.mongodb.net/backoffice-production?authSource=%24external&authMechanism=MONGODB-AWS` |
 
-La lista sale de Terraform (`infrastructure/terraform/v2_production.tf`, `module.multitenant_production` y los `client-*` dedicados). Si se suma un tenant o un cluster, hay que actualizarla.
+La lista sale de Terraform (`infrastructure/terraform/v2_production.tf`, `module.multitenant_production` y los `client-*` dedicados). Si se suma un tenant o un cluster, hay que actualizar esta tabla y `compass-connections.json` (mismos nombres; el `id` de cada conexión es fijo por nombre de cluster, así el import reemplaza).
 
 ## Cada día
 
