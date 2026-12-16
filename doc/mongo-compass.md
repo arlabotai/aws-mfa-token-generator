@@ -7,7 +7,7 @@ Para quien entra a Mongo con un editor y no corre los proyectos. Se usa la misma
 1. Instalar Node 16 y, en esta carpeta, `npm install`.
 2. Crear el `.env` de este repo con tu access key y tu MFA (ver `README.md`).
 3. Instalar [MongoDB Compass](https://www.mongodb.com/try/download/compass). Robo 3T no sirve: no soporta autenticación AWS.
-4. **Rápido:** en Compass, menú *Connections → Import Saved Connections*, elegir [`compass-connections.json`](compass-connections.json) e importar. Crea las 18 conexiones de abajo como favoritas; el nombre de cada una lleva las bases que tiene adentro. En prod, el nombre de cada cluster lleva sus tenants: escribís el tenant (por ejemplo `aoc2`) en el buscador de la barra lateral y aparece su cluster (`prod-7 · …`); al conectarte, el mismo buscador filtra las bases. Cada conexión tiene un `id` fijo, así que importar una versión nueva del archivo la actualiza en vez de duplicarla. Si antes las creaste a mano o con otro archivo, borrá esas.
+4. **Rápido:** en Compass, menú *Connections → Import Saved Connections*, elegir el archivo `compass-connections.json` (se comparte aparte, no está en el repo) e importar. Crea las 18 conexiones de abajo como favoritas; el nombre de cada una lleva las bases que tiene adentro. En prod, el nombre de cada cluster lleva sus tenants: escribís el tenant (por ejemplo `aoc2`) en el buscador de la barra lateral y aparece su cluster (`prod-7 · …`); al conectarte, el mismo buscador filtra las bases. Cada conexión tiene un `id` fijo, así que importar una versión nueva del archivo la actualiza en vez de duplicarla. Si antes las creaste a mano o con otro archivo, borrá esas.
    **A mano:** crear una conexión por cada línea de las tablas de abajo que necesites (New connection → pegar la URI → Save as favorite). En **Authentication** tiene que figurar **AWS IAM** con los campos de access key vacíos.
 
 ### Dev, staging y shared
@@ -44,7 +44,7 @@ Una conexión por cluster. En los multitenant, desde Compass se ven las bases de
 | client-quality | quality | `mongodb+srv://client-quality.aotkb.mongodb.net/quality?authSource=%24external&authMechanism=MONGODB-AWS` |
 | client-ultimatecare | ultimatecare | `mongodb+srv://client-ultimatecare.iwf2t.mongodb.net/ultimatecare?authSource=%24external&authMechanism=MONGODB-AWS` |
 
-La lista sale de Terraform (`infrastructure/terraform/v2_production.tf`, `module.multitenant_production` y los `client-*` dedicados). Si se suma un tenant o un cluster, hay que actualizar esta tabla y `compass-connections.json` (mismos nombres; el `id` de cada conexión es fijo por nombre de cluster, así el import reemplaza).
+La lista sale de Terraform (`infrastructure/terraform/v2_production.tf`, `module.multitenant_production` y los `client-*` dedicados). Si se suma un tenant o un cluster, hay que actualizar esta tabla y el `compass-connections.json` que se comparte fuera del repo (mismos nombres; el `id` de cada conexión es fijo por nombre de cluster, así el import reemplaza).
 
 ## Cada día
 
