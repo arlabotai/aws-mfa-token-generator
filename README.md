@@ -36,6 +36,15 @@ AWS_REGION=us-east-1
    ```
 3. Close all <arla> projects in your editor (VS Code) to reset the terminals and clear any cached profiles from the session.
 
+### Working role (since 2026-12)
+
+With your access key and the MFA code, get-token assumes your working role `dev-<your user name before the @>` and writes **the role session** to `[default]` (12 h).
+
+- Mongo of dev and staging (MONGODB-AWS) accepts only the role, so your access key alone, without MFA, does not reach it.
+- The role has the same AWS permissions as your group.
+- If the role does not exist yet, get-token warns and keeps your user session in `[default]`, as before.
+- `AWS_ROLE_ARN` in `.env` overrides the role (rarely needed).
+
 ### Start and end the session with the same command
 
 `npm run start` works as an on/off switch:
